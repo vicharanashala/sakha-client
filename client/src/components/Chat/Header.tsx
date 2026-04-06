@@ -1,8 +1,9 @@
-import { useMemo } from 'react';
+import { useMemo, useCallback, useEffect, useState } from 'react';
 import { useMediaQuery } from '@librechat/client';
 import { useOutletContext } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { getConfigDefaults, PermissionTypes, Permissions } from 'librechat-data-provider';
+import { Sun, Moon } from 'lucide-react';
 import type { ContextType } from '~/common';
 import { PresetsMenu, HeaderNewChat, OpenSidebar } from './Menus';
 import ModelSelector from './Menus/Endpoints/ModelSelector';
@@ -15,6 +16,50 @@ import { useHasAccess } from '~/hooks';
 import { cn } from '~/utils';
 
 const defaultInterface = getConfigDefaults().interface;
+
+function ThemeToggle() {
+  const [isDark, setIsDark] = useState(
+    () => document.documentElement.classList.contains('dark'),
+  );
+
+  useEffect(() => {
+    const saved = localStorage.getItem('color-theme');
+    if (saved === 'dark') {
+      document.documentElement.classList.add('dark');
+      setIsDark(true);
+    } else if (saved === 'light') {
+      document.documentElement.classList.remove('dark');
+      setIsDark(false);
+    }
+  }, []);
+
+  const toggleTheme = useCallback(() => {
+    const root = document.documentElement;
+    if (root.classList.contains('dark')) {
+      root.classList.remove('dark');
+      localStorage.setItem('color-theme', 'light');
+      setIsDark(false);
+    } else {
+      root.classList.add('dark');
+      localStorage.setItem('color-theme', 'dark');
+      setIsDark(true);
+    }
+  }, []);
+
+  return (
+    <button
+      onClick={toggleTheme}
+      title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+      className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-text-secondary transition-all duration-200 ease-in-out hover:bg-surface-tertiary hover:text-text-primary"
+    >
+      {isDark ? (
+        <Sun className="h-[18px] w-[18px]" />
+      ) : (
+        <Moon className="h-[18px] w-[18px]" />
+      )}
+    </button>
+  );
+}
 
 export default function Header() {
   const { data: startupConfig } = useGetStartupConfig();
@@ -73,6 +118,7 @@ export default function Header() {
                   <ExportAndShareMenu
                     isSharedButtonEnabled={startupConfig?.sharedLinksEnabled ?? false}
                   />
+                  <ThemeToggle />
                   <TemporaryChat />
                 </>
               )}
@@ -85,11 +131,11 @@ export default function Header() {
             <ExportAndShareMenu
               isSharedButtonEnabled={startupConfig?.sharedLinksEnabled ?? false}
             />
+            <ThemeToggle />
             <TemporaryChat />
           </div>
         )}
       </div>
-      {/* Empty div for spacing */}
       <div />
     </div>
   );
