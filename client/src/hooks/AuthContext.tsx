@@ -34,10 +34,22 @@ const AuthContextProvider = ({
   children: ReactNode;
 }) => {
   const [user, setUser] = useRecoilState(store.user);
-  const [token, setToken] = useState<string | undefined>(undefined);
+  // Restore token and auth state from localStorage on mount
+  const [token, setToken] = useState<string | undefined>(() => {
+    const stored = localStorage.getItem('token');
+    const isAuth = localStorage.getItem('isAuthenticated') === 'true';
+    if (stored && isAuth) {
+      console.log('[AuthContext] Restoring token from localStorage');
+      return stored;
+    }
+    return undefined;
+  });
   const [error, setError] = useState<string | undefined>(undefined);
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
+    return localStorage.getItem('isAuthenticated') === 'true';
+  });
   const logoutRedirectRef = useRef<string | undefined>(undefined);
+  const isInitialMount = useRef(true);
 
   const { data: userRole = null } = useGetRole(SystemRoles.USER, {
     enabled: !!(isAuthenticated && (user?.role ?? '')),
@@ -158,6 +170,22 @@ const AuthContextProvider = ({
       },
     });
   }, []);
+
+  // Set token header when token state changes and persist to localStorage
+  useEffect(() => {
+    if (token) {
+      setTokenHeader(token);
+    }
+    
+    // Persist changes to localStorage
+    if (token && isAuthenticated) {
+      localStorage.setItem('token', token);
+      localStorage.setItem('isAuthenticated', 'true');
+    } else if (!token || !isAuthenticated) {
+      localStorage.removeItem('token');
+      localStorage.setItem('isAuthenticated', 'false');
+    }
+  }, [token, isAuthenticated]);
 
   useEffect(() => {
     if (userQuery.data) {

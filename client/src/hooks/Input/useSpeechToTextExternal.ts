@@ -94,6 +94,10 @@ const useSpeechToTextExternal = (
     if (mediaRecorderRef.current) {
       mediaRecorderRef.current = null;
     }
+    if (audioContextRef.current) {
+      audioContextRef.current.close();
+      audioContextRef.current = null;
+    }
   };
 
   const getMicrophonePermission = async () => {
@@ -130,7 +134,8 @@ const useSpeechToTextExternal = (
   };
 
   const monitorSilence = (stream: MediaStream, stopRecording: () => void) => {
-    const audioContext = new AudioContext();
+    audioContextRef.current = new AudioContext();
+    const audioContext = audioContextRef.current;
     const audioStreamSource = audioContext.createMediaStreamSource(stream);
     const analyser = audioContext.createAnalyser();
     analyser.minDecibels = minDecibels;
@@ -212,6 +217,11 @@ const useSpeechToTextExternal = (
       if (animationFrameIdRef.current !== null) {
         window.cancelAnimationFrame(animationFrameIdRef.current);
         animationFrameIdRef.current = null;
+      }
+
+      if (audioContextRef.current) {
+        audioContextRef.current.close();
+        audioContextRef.current = null;
       }
 
       setIsListening(false);

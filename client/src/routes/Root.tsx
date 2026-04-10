@@ -32,8 +32,6 @@ export default function Root() {
 
   const { isAuthenticated, logout } = useAuthContext();
   const isSmallScreen = useMediaQuery('(max-width: 768px)');
-
-  // Global health check - runs once per authenticated session
   useHealthCheck(isAuthenticated);
 
   const assistantsMap = useAssistantsMap({ isAuthenticated });
@@ -62,8 +60,19 @@ export default function Root() {
     logout('/login?redirect=false');
   };
 
+  // Show loading state while checking authentication instead of null
   if (!isAuthenticated) {
-    return null;
+    return (
+      <div style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        height: '100vh',
+        backgroundColor: '#fff'
+      }}>
+        <div>Loading...</div>
+      </div>
+    );
   }
 
   return (
