@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, memo } from 'react';
+import React, { useCallback, useMemo, useState, memo } from 'react';
 import { useAtomValue } from 'jotai';
 import { useRecoilValue } from 'recoil';
 import { type TMessage } from 'librechat-data-provider';
@@ -22,6 +22,72 @@ type MessageRenderProps = {
   TMessageProps,
   'currentEditId' | 'setCurrentEditId' | 'siblingIdx' | 'setSiblingIdx' | 'siblingCount'
 >;
+
+const translationLanguages = [
+  'Hindi',
+  'Bengali',
+  'Tamil',
+  'Telugu',
+  'Marathi',
+  'Gujarati',
+  'Punjabi',
+  'Kannada',
+  'Malayalam',
+  'Urdu',
+  'English',
+  'Spanish',
+  'French',
+];
+
+const extractMessageContent = (message?: TMessage): string => {
+  if (!message) {
+    return '';
+  }
+
+  if (typeof message.content === 'string') {
+    return message.content;
+  }
+
+  if (Array.isArray(message.content)) {
+    return message.content
+      .map((part) => {
+        if (part == null) {
+          return '';
+        }
+        if (typeof part === 'string') {
+          return part;
+        }
+        if ('text' in part) {
+          const textPart = part.text;
+          if (typeof textPart === 'string') {
+            return textPart;
+          }
+          if (textPart && typeof textPart === 'object' && 'value' in textPart) {
+            return textPart.value || '';
+          }
+          return '';
+        }
+        if ('think' in part) {
+          const think = part.think;
+          if (typeof think === 'string') {
+            return think;
+          }
+          if (think && typeof think === 'object' && 'text' in think) {
+            return think.text || '';
+          }
+          if (think && typeof think === 'object' && 'value' in think) {
+            return think.value || '';
+          }
+          return '';
+        }
+        return '';
+      })
+      .join('')
+      .trim();
+  }
+
+  return message.text?.trim() || '';
+};
 
 const MessageRender = memo(
   ({
@@ -55,6 +121,10 @@ const MessageRender = memo(
     });
     const fontSize = useAtomValue(fontSizeAtom);
     const maximizeChatSpace = useRecoilValue(store.maximizeChatSpace);
+    const [targetLanguage, setTargetLanguage] = useState('Hindi');
+    const [translatedText, setTranslatedText] = useState('');
+    const [translationError, setTranslationError] = useState('');
+    const [isTranslating, setIsTranslating] = useState(false);
 
     const handleRegenerateMessage = useCallback(() => regenerateMessage(), [regenerateMessage]);
     const hasNoChildren = !(msg?.children?.length ?? 0);
@@ -86,6 +156,53 @@ const MessageRender = memo(
     );
 
     const { hasParallelContent } = useContentMetadata(msg);
+    const translatableText = useMemo(() => extractMessageContent(msg), [msg]);
+
+    const translateMessage = useCallback(async () => {
+      if (!translatableText || isTranslating) {
+        return;
+      }
+
+      setIsTranslating(true);
+      setTranslationError('');
+
+      try {
+        const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
+        const headers: Record<string, string> = {
+          'Content-Type': 'application/json',
+        };
+        if (token) {
+          headers.Authorization = `Bearer ${token}`;
+        }
+
+        const response = await fetch('/api/messages/translate', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            text: translatableText,
+            targetLanguage,
+          }),
+        });
+
+        const raw = await response.text();
+        let result: { translatedText?: string; error?: string; message?: string } = {};
+        try {
+          result = raw ? JSON.parse(raw) : {};
+        } catch {
+          result = {};
+        }
+
+        if (!response.ok) {
+          throw new Error(result.error || result.message || raw || 'Translation failed');
+        }
+
+        setTranslatedText(result.translatedText || '');
+      } catch (error) {
+        setTranslationError(error instanceof Error ? error.message : 'Translation failed');
+      } finally {
+        setIsTranslating(false);
+      }
+    }, [isTranslating, targetLanguage, translatableText]);
 
     if (!msg) {
       return null;
@@ -166,6 +283,51 @@ const MessageRender = memo(
                   setSiblingIdx={setSiblingIdx ?? (() => ({}))}
                 />
               </MessageContext.Provider>
+
+              {!msg.isCreatedByUser && (
+                <div className="mt-2 rounded-xl border border-border-light bg-surface-secondary p-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs text-text-secondary">{localize('com_nav_language')}</span>
+                    <select
+                      className="rounded-md border border-border-light bg-surface-primary px-2 py-1 text-xs text-text-primary"
+                      value={targetLanguage}
+                      onChange={(event) => {
+                        setTargetLanguage(event.target.value);
+                        setTranslatedText('');
+                        setTranslationError('');
+                      }}
+                    >
+                      {translationLanguages.map((language) => (
+                        <option key={language} value={language}>
+                          {language}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      onClick={translateMessage}
+                      disabled={isTranslating || translatableText.length === 0}
+                      className="rounded-md border border-border-light bg-surface-primary px-2 py-1 text-xs text-text-primary hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {isTranslating ? localize('com_ui_loading') : 'Translate'}
+                    </button>
+                  </div>
+
+                  {translatableText.length === 0 && (
+                    <p className="mt-2 text-xs text-text-secondary">No text found in this response to translate.</p>
+                  )}
+
+                  {translationError && (
+                    <p className="mt-2 text-xs text-red-500">{translationError}</p>
+                  )}
+
+                  {translatedText.length > 0 && (
+                    <div className="mt-2 rounded-md bg-surface-primary px-3 py-2 text-sm text-text-primary whitespace-pre-wrap">
+                      {translatedText}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
             {hasNoChildren && effectiveIsSubmitting ? (
               <PlaceholderRow />

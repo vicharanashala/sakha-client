@@ -18,6 +18,7 @@ const {
   createToolEndCallback,
   getDefaultHandlers,
 } = require('~/server/controllers/agents/callbacks');
+const { buildRetrievalPrompt } = require('~/server/services/faqRetrievalService');
 const { getModelsConfig } = require('~/server/controllers/ModelController');
 const { loadAgentTools } = require('~/server/services/ToolService');
 const AgentClient = require('~/server/controllers/agents/client');
@@ -109,6 +110,15 @@ const initializeClient = async ({ req, res, signal, endpointOption }) => {
 
   if (!validationResult.isValid) {
     throw new Error(validationResult.error?.message);
+  }
+
+  if (!isAgentsEndpoint(endpointOption.endpoint)) {
+    const retrievalPrompt = await buildRetrievalPrompt(req.body?.text);
+    if (retrievalPrompt) {
+      primaryAgent.instructions = [primaryAgent.instructions ?? '', retrievalPrompt]
+        .filter(Boolean)
+        .join('\n\n');
+    }
   }
 
   const agentConfigs = new Map();

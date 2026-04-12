@@ -9,6 +9,7 @@ const {
   AZURE_API_KEY: azureOpenAIApiKey,
   ANTHROPIC_API_KEY: anthropicApiKey,
   GOOGLE_KEY: googleKey,
+  GOOGLE_API_KEY: googleApiKey,
   OPENAI_REVERSE_PROXY,
   AZURE_OPENAI_BASEURL,
   ASSISTANTS_BASE_URL,
@@ -19,7 +20,7 @@ const userProvidedOpenAI = isUserProvided(openAIApiKey);
 
 module.exports = {
   config: {
-    googleKey,
+    googleKey: googleKey || googleApiKey,
     openAIApiKey,
     azureOpenAIApiKey,
     userProvidedOpenAI,
