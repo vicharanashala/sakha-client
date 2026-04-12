@@ -47,6 +47,11 @@ const STOP_WORDS = new Set([
 const normalize = (value = '') =>
   value
     .toLowerCase()
+    .replace(/\btime\s*[-\s]?bound\b/g, ' timeline ')
+    .replace(/\bduration\s*[-\s]?based\b/g, ' timeline ')
+    .replace(/\bduration\b/g, ' timeline ')
+    .replace(/\bmode\b/g, ' virtual format ')
+    .replace(/\bhow\s+is\s+the\s+internship\s+conducted\b/g, ' virtual format ')
     .replace(/[^a-z0-9\s]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
@@ -236,6 +241,8 @@ const buildRetrievalPrompt = async (query) => {
       '- If FAQ context is empty, use web context to answer the query.',
       '- If both are empty, answer carefully and state uncertainty where needed.',
       '- Do not claim sources you did not use.',
+      '- Do not say "based on my knowledge" or mention external research unless web_context has results.',
+      '- If FAQ context partially answers the question, provide that answer first and clearly state what is not specified.',
       '',
       buildFaqPrompt(faqMatches),
       '',

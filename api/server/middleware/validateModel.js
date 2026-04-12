@@ -29,6 +29,12 @@ const validateModel = async (req, res, next) => {
 
   let validModel = !!availableModels.find((availableModel) => availableModel === model);
 
+  // Ollama commonly returns tagged model IDs (e.g. llama3:latest).
+  // Accept untagged requests when the ':latest' variant exists.
+  if (!validModel && endpoint === 'ollama' && typeof model === 'string' && !model.includes(':')) {
+    validModel = !!availableModels.find((availableModel) => availableModel === `${model}:latest`);
+  }
+
   if (validModel) {
     return next();
   }

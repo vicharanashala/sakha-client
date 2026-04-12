@@ -29,6 +29,36 @@ const { logViolation } = require('~/cache');
 const db = require('~/models');
 
 /**
+ * Normalize Ollama model aliases so saved untagged names like `llama3`
+ * can resolve to fetched IDs like `llama3:latest`.
+ * @param {Agent} agent
+ * @param {TModelsConfig} modelsConfig
+ */
+function normalizeOllamaModel(agent, modelsConfig) {
+  if (!agent?.provider || !agent?.model || !modelsConfig) {
+    return;
+  }
+
+  if (agent.provider !== 'ollama' || typeof agent.model !== 'string' || agent.model.includes(':')) {
+    return;
+  }
+
+  const availableModels = modelsConfig[agent.provider];
+  if (!Array.isArray(availableModels)) {
+    return;
+  }
+
+  if (availableModels.includes(agent.model)) {
+    return;
+  }
+
+  const latestTaggedModel = `${agent.model}:latest`;
+  if (availableModels.includes(latestTaggedModel)) {
+    agent.model = latestTaggedModel;
+  }
+}
+
+/**
  * Creates a tool loader function for the agent.
  * @param {AbortSignal} signal - The abort signal
  * @param {string | null} [streamId] - The stream ID for resumable mode
@@ -100,6 +130,7 @@ const initializeClient = async ({ req, res, signal, endpointOption }) => {
   }
 
   const modelsConfig = await getModelsConfig(req);
+  normalizeOllamaModel(primaryAgent, modelsConfig);
   const validationResult = await validateAgentModel({
     req,
     res,
@@ -168,6 +199,7 @@ const initializeClient = async ({ req, res, signal, endpointOption }) => {
       return null;
     }
 
+    normalizeOllamaModel(agent, modelsConfig);
     const validationResult = await validateAgentModel({
       req,
       res,

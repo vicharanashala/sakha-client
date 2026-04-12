@@ -6,9 +6,9 @@ cache: true
 interface:
   mcpServers:
     placeholder: "Sources"
-    use: true
-    create: true
-    share: true
+    use: false
+    create: false
+    share: false
     trustCheckbox:
       label: "I trust this server"
       subLabel: "Only enable servers you trust"
@@ -72,7 +72,7 @@ interface:
   prompts: false
   bookmarks: false
   multiConvo: false
-  agents: false
+  agents: true
   peoplePicker:
     users: false
     groups: false
@@ -88,25 +88,6 @@ registration:
   socialLogins: ['google']
   allowedDomains:
   - "gmail.com"
-
-mcpServers:
-  faq-server:
-    url: http://faq-mcp-server:9010/mcp
-    type: streamable-http
-  
-  admin-server:
-    type: streamable-http
-    url: http://admin-mcp-server:9011/mcp
-    headers:
-      X-Admin-Password: "{{M_KEY}}"
-    customUserVars:
-      M_KEY:
-        title: "Admin Password"
-        description: "Enter the admin password to authorize access to this MCP server. Default password is 'admin123'."
-    startup: true
-    timeout: 60000
-
-
 
 speech:
   stt:
@@ -129,15 +110,9 @@ endpoints:
   custom:
     - name: "Ollama"
       apiKey: "ollama"
-      baseURL: "http://host.docker.internal:11434/v1"
+      baseURL: "http://localhost:11434/v1"
       models:
-        default: ["llama3"]
+        default: ["llama3.2:1b"]
         fetch: true
       titleConvo: true
       titleModel: "current_model"
-
-
-modelSpecs:
-  enforce: false
-  prioritize: false
-  list: [] 
