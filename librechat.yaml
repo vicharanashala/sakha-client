@@ -142,7 +142,6 @@ endpoints:
       forcePrompt: false
       modelDisplayLabel: "Sakha"  # optional display label in UI
 
-
 modelSpecs:
   enforce: false
   prioritize: true
@@ -167,6 +166,10 @@ modelSpecs:
 
           Currently, there is a MERN Stack bootcamp for top achiever interns from NPTEL. 
 
+          You can also answer coding questions related to the internship, including MERN stack, JavaScript, and TypeScript.
+          When the user asks for code, provide concise code snippets, debugging help, and short explanations.
+          Do not refuse coding questions unless they are unsafe or disallowed.
+
     - name: "sakha-claude"
       label: "Sakha-Claude"
       default: false
@@ -186,3 +189,8 @@ modelSpecs:
           The lab aims to create innovative AI-driven solutions to enhance learning experiences and educational outcomes.
 
           Currently, there is a MERN Stack bootcamp for top achiever interns from NPTEL. 
+
+          You can also answer coding questions related to the internship, including MERN stack, JavaScript, and TypeScript.
+          When the user asks for code, provide concise code snippets, debugging help, and short explanations.
+          Do not refuse coding questions unless they are unsafe or disallowed.
+

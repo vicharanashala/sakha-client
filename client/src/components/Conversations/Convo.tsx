@@ -142,6 +142,7 @@ export default function Conversation({
     conversationId,
     isPopoverActive,
     setIsPopoverActive,
+    isPinned: conversation.isPinned === true,
     isShiftHeld: isActiveConvo ? isShiftHeld : false,
   };
 
@@ -162,6 +163,10 @@ export default function Conversation({
       onFocus={handleMouseEnter}
       onClick={(e) => {
         if (renaming) {
+          return;
+        }
+        const target = e.target as HTMLElement | null;
+        if (target?.closest('[data-convo-options-trigger="true"]')) {
           return;
         }
         if (e.button === 0) {
@@ -199,6 +204,7 @@ export default function Conversation({
           onRename={handleRename}
           isSmallScreen={isSmallScreen}
           localize={localize}
+          isPinned={conversation.isPinned === true}
         >
           {isGenerating ? (
             <svg
@@ -233,11 +239,11 @@ export default function Conversation({
       )}
       <div
         className={cn(
-          'mr-2 flex origin-left',
+          'mr-2 flex flex-shrink-0 justify-end',
           isPopoverActive || isActiveConvo
-            ? 'pointer-events-auto scale-x-100 opacity-100'
-            : 'pointer-events-none max-w-0 scale-x-0 opacity-0 group-focus-within:pointer-events-auto group-focus-within:max-w-[60px] group-focus-within:scale-x-100 group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:max-w-[60px] group-hover:scale-x-100 group-hover:opacity-100',
-          !isPopoverActive && isActiveConvo && isShiftHeld ? 'max-w-[60px]' : 'max-w-[28px]',
+            ? 'visible pointer-events-auto'
+            : 'invisible pointer-events-none group-focus-within:visible group-focus-within:pointer-events-auto group-hover:visible group-hover:pointer-events-auto',
+          !isPopoverActive && isActiveConvo && isShiftHeld ? 'w-[60px]' : 'w-[28px]',
         )}
         // Removing aria-hidden to fix accessibility issue: ARIA hidden element must not be focusable or contain focusable elements
         // but not sure what its original purpose was, so leaving the property commented out until it can be cleared safe to delete.

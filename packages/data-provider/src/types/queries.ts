@@ -15,7 +15,7 @@ export type Conversation = {
 export type ConversationListParams = {
   cursor?: string;
   isArchived?: boolean;
-  sortBy?: 'title' | 'createdAt' | 'updatedAt';
+  sortBy?: 'title' | 'createdAt' | 'updatedAt' | 'isPinned';
   sortDirection?: 'asc' | 'desc';
   tags?: string[];
   search?: string;
@@ -23,7 +23,7 @@ export type ConversationListParams = {
 
 export type MinimalConversation = Pick<
   s.TConversation,
-  'conversationId' | 'endpoint' | 'title' | 'createdAt' | 'updatedAt' | 'user'
+  'conversationId' | 'endpoint' | 'title' | 'createdAt' | 'updatedAt' | 'user' | 'isPinned'
 >;
 
 export type ConversationListResponse = {

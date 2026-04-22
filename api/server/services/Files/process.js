@@ -477,7 +477,11 @@ const processAgentFileUpload = async ({ req, res, metadata }) => {
     throw new Error('No tool resource provided for agent file upload');
   }
 
-  if (tool_resource === EToolResources.file_search && file.mimetype.startsWith('image')) {
+  if (
+    tool_resource === EToolResources.file_search &&
+    file.mimetype.startsWith('image') &&
+    !messageAttachment
+  ) {
     throw new Error('Image uploads are not supported for file search tool resources');
   }
 

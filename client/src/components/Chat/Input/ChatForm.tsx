@@ -1,14 +1,17 @@
 import { memo, useRef, useMemo, useEffect, useState, useCallback } from 'react';
 import { useWatch } from 'react-hook-form';
-import { TextareaAutosize } from '@librechat/client';
+import { Sparkles } from 'lucide-react';
+import { TextareaAutosize, TooltipAnchor } from '@librechat/client';
 import { useRecoilState, useRecoilValue } from 'recoil';
 import { Constants, isAssistantsEndpoint, isAgentsEndpoint } from 'librechat-data-provider';
+import { getAllContentText } from '~/utils';
 import {
   useChatContext,
   useChatFormContext,
   useAddedChatContext,
   useAssistantsMapContext,
 } from '~/Providers';
+import type { TMessage } from 'librechat-data-provider';
 import {
   useTextarea,
   useAutoSave,
@@ -18,6 +21,7 @@ import {
   useQueryParams,
   useSubmitMessage,
   useFocusChatEffect,
+  useGrammarCheck,
 } from '~/hooks';
 import { mainTextareaId, BadgeItem } from '~/common';
 import AttachFileChat from './Files/AttachFileChat';
@@ -73,6 +77,8 @@ const ChatForm = memo(({ index = 0 }: { index?: number }) => {
     filesLoading,
     newConversation,
     handleStopGenerating,
+    getMessages,
+    ask,
   } = useChatContext();
   const {
     generateConversation,
@@ -162,6 +168,38 @@ const ChatForm = memo(({ index = 0 }: { index?: number }) => {
 
   const textValue = useWatch({ control: methods.control, name: 'text' });
 
+  const grammarMatches = useGrammarCheck(textValue, textAreaRef);
+  const overlayRef = useRef<HTMLDivElement>(null);
+
+  const renderTextWithSquiggles = useCallback((text: string, matches: { offset: number, length: number, message: string }[]) => {
+    if (!matches || matches.length === 0) return text;
+    const elements: React.ReactNode[] = [];
+    let lastIndex = 0;
+    
+    // Sort matches by offset to ensure proper slicing
+    const sortedMatches = [...matches].sort((a, b) => a.offset - b.offset);
+
+    for (const match of sortedMatches) {
+      if (match.offset > lastIndex) {
+        elements.push(<span key={`t-${lastIndex}`}>{text.substring(lastIndex, match.offset)}</span>);
+      }
+      elements.push(
+        <span 
+          key={`m-${match.offset}`} 
+          className="underline decoration-red-500 decoration-wavy underline-offset-4 bg-red-500/10 cursor-help" 
+          title={match.message}
+        >
+          {text.substring(match.offset, match.offset + match.length)}
+        </span>
+      );
+      lastIndex = match.offset + match.length;
+    }
+    if (lastIndex < text.length) {
+      elements.push(<span key={`t-${lastIndex}`}>{text.substring(lastIndex)}</span>);
+    }
+    return elements;
+  }, []);
+
   useEffect(() => {
     if (textAreaRef.current) {
       const style = window.getComputedStyle(textAreaRef.current);
@@ -188,6 +226,94 @@ const ChatForm = memo(({ index = 0 }: { index?: number }) => {
     setIsEditingBadges(false);
     setBackupBadges([]);
   }, [backupBadges, setBadges, setIsEditingBadges]);
+
+  // ── Summarize Button ────────────────────────────────────────────────────────
+  // Snapshot of all messages in the current conversation.
+  const allChatMessages: TMessage[] = getMessages() ?? [];
+
+  // Build a plain-text transcript from an array of TMessage objects.
+  const buildTranscript = useCallback(
+    (messages: TMessage[]) =>
+      messages
+        .map((msg) => {
+          const content = getAllContentText(msg);
+          if (!content.trim()) return '';
+          const sender = msg.sender ?? (msg.isCreatedByUser ? 'You' : 'Assistant');
+          return `${sender}: ${content}`;
+        })
+        .filter(Boolean)
+        .join('\n\n'),
+    [],
+  );
+
+  // Used by canSummarize guard below.
+  const chatText = buildTranscript(allChatMessages);
+
+  const SUMMARY_EXCHANGES = 5; // Number of back-and-forth exchanges to include.
+
+  const handleSummarizeClick = useCallback(() => {
+    const currentText = methods.getValues('text').trim();
+
+    if (currentText) {
+      // ── Case A: user typed something in the textarea ──
+      // Summarise that typed text directly; no chat history involved.
+      submitMessage({
+        text: `Summarize the following recent conversation briefly.\n\n${currentText}`,
+      });
+      methods.reset();
+      return;
+    }
+
+    // ── Case B: summarize the last N user turns from chat history ──
+    const recentMessages: TMessage[] = [];
+    let includedUserTurns = 0;
+
+    for (let index = allChatMessages.length - 1; index >= 0; index -= 1) {
+      const message = allChatMessages[index];
+      recentMessages.unshift(message);
+
+      if (message.isCreatedByUser) {
+        includedUserTurns += 1;
+        if (includedUserTurns >= SUMMARY_EXCHANGES) {
+          break;
+        }
+      }
+    }
+
+    if (recentMessages.length === 0) return;
+
+    const transcript = buildTranscript(recentMessages);
+
+    // The user-visible label shown in the chat bubble.
+    const UI_LABEL = '✨ Summarize the conversation';
+
+    // The actual system-style prompt injected into the LLM call.
+    const llmPrompt = `Summarize the following recent conversation briefly.\n\n${transcript}`;
+
+    // Call ask() directly so we can pass:
+    //  - text = short UI_LABEL (what appears in the user bubble)
+    //  - overrideMessages = slice of recent messages sent as LLM context
+    //    (replaces the full thread, preventing the entire history from being re-sent)
+    ask(
+      { text: UI_LABEL },
+      {
+        overrideMessages: [
+          ...recentMessages,
+          // Append a synthetic user message containing the real prompt
+          // as the last entry so the LLM sees the instruction.
+          {
+            ...recentMessages[recentMessages.length - 1],
+            text: llmPrompt,
+            sender: 'User',
+            isCreatedByUser: true,
+          } as TMessage,
+        ],
+      },
+    );
+    methods.reset();
+  }, [methods, submitMessage, ask, allChatMessages, buildTranscript]);
+
+  const canSummarize = !disableInputs && !isNotAppendable && (textValue.trim().length > 0 || chatText.length > 0);
 
   const isMoreThanThreeRows = visualRowCount > 3;
 
@@ -259,6 +385,16 @@ const ChatForm = memo(({ index = 0 }: { index?: number }) => {
             {endpoint && (
               <div className={cn('flex', isRTL ? 'flex-row-reverse' : 'flex-row')}>
                 <div className="relative flex-1">
+                  <div
+                    ref={overlayRef}
+                    aria-hidden="true"
+                    className={cn(
+                      baseClasses,
+                      'absolute inset-0 pointer-events-none break-words whitespace-pre-wrap !text-transparent overflow-hidden'
+                    )}
+                  >
+                    {renderTextWithSquiggles(textValue || '', grammarMatches)}
+                  </div>
                   <TextareaAutosize
                     {...registerProps}
                     ref={(e) => {
@@ -282,12 +418,18 @@ const ChatForm = memo(({ index = 0 }: { index?: number }) => {
                     }}
                     onBlur={setIsTextAreaFocused.bind(null, false)}
                     aria-label={localize('com_ui_message_input')}
+                    spellCheck={false}
                     onClick={handleFocusOrClick}
+                    onScroll={(e) => {
+                      if (overlayRef.current) {
+                        overlayRef.current.scrollTop = e.currentTarget.scrollTop;
+                      }
+                    }}
                     style={{ height: 44, overflowY: 'auto' }}
                     className={cn(
                       baseClasses,
                       removeFocusRings,
-                      'scrollbar-hover transition-[max-height] duration-200 disabled:cursor-not-allowed',
+                      'scrollbar-hover transition-[max-height] duration-200 disabled:cursor-not-allowed relative z-10 !bg-transparent text-text-primary',
                     )}
                   />
                   {isCollapsed && (
@@ -340,6 +482,25 @@ const ChatForm = memo(({ index = 0 }: { index?: number }) => {
                   isSubmitting={isSubmitting}
                 />
               )}
+              <div className={`${isRTL ? 'ml-2' : 'mr-2'}`}>
+                <TooltipAnchor
+                  description="Click to Summarize"
+                  render={
+                    <button
+                      type="button"
+                      aria-label="Click to Summarize"
+                      disabled={!canSummarize}
+                      className={cn(
+                        'rounded-full bg-surface-tertiary p-1.5 text-text-primary transition-all duration-200 hover:bg-surface-secondary disabled:cursor-not-allowed disabled:opacity-40',
+                        disableInputs || isNotAppendable || !textValue.trim().length ? 'opacity-40' : '',
+                      )}
+                      onClick={handleSummarizeClick}
+                    >
+                      <Sparkles size={20} />
+                    </button>
+                  }
+                />
+              </div>
               <div className={`${isRTL ? 'ml-2' : 'mr-2'}`}>
                 {isSubmitting && showStopButton ? (
                   <StopButton stop={handleStopGenerating} setShowStopButton={setShowStopButton} />

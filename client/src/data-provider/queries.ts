@@ -80,7 +80,7 @@ export const useConversationsInfiniteQuery = (
   params: ConversationListParams,
   config?: UseInfiniteQueryOptions<ConversationListResponse, unknown>,
 ) => {
-  const { isArchived, sortBy, sortDirection, tags, search } = params;
+  const { isArchived, sortBy = 'isPinned', sortDirection = 'desc', tags, search } = params;
 
   return useInfiniteQuery<ConversationListResponse>({
     queryKey: [

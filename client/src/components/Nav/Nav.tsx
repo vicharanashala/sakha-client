@@ -26,6 +26,7 @@ import {
 import { useConversationsInfiniteQuery, useTitleGeneration } from '~/data-provider';
 import { Conversations } from '~/components/Conversations';
 import SearchBar from './SearchBar';
+import ConversationSearchBar from './ConversationSearchBar';
 import NewChat from './NewChat';
 import { cn } from '~/utils';
 import store from '~/store';
@@ -95,7 +96,7 @@ const Nav = memo(
       useConversationsInfiniteQuery(
         {
           tags: tags.length === 0 ? undefined : tags,
-          search: search.debouncedQuery || undefined,
+          search: undefined,
         },
         {
           enabled: isAuthenticated,
@@ -227,12 +228,17 @@ const Nav = memo(
           aria-hidden={!navVisible}
         >
           <div className="flex flex-1 flex-col overflow-hidden" ref={outerContainerRef}>
-            <MemoNewChat
-              subHeaders={subHeaders}
-              toggleNav={toggleNavVisible}
-              headerButtons={headerButtons}
-              isSmallScreen={isSmallScreen}
-            />
+            {(!search.query || search.query.toLowerCase().includes('new chat')) && (
+              <MemoNewChat
+                subHeaders={subHeaders}
+                toggleNav={toggleNavVisible}
+                headerButtons={headerButtons}
+                isSmallScreen={isSmallScreen}
+              />
+            )}
+            <div className="mb-2">
+              <ConversationSearchBar isSmallScreen={isSmallScreen} />
+            </div>
             <div className="flex min-h-0 flex-grow flex-col overflow-hidden">
               <Conversations
                 conversations={conversations}

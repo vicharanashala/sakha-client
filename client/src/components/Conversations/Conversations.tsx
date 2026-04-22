@@ -142,6 +142,7 @@ const MemoizedConvo = memo(
       prevProps.conversation.conversationId === nextProps.conversation.conversationId &&
       prevProps.conversation.title === nextProps.conversation.title &&
       prevProps.conversation.endpoint === nextProps.conversation.endpoint &&
+      prevProps.conversation.isPinned === nextProps.conversation.isPinned &&
       prevProps.isGenerating === nextProps.isGenerating
     );
   },
@@ -176,10 +177,17 @@ const Conversations: FC<ConversationsProps> = ({
   const shouldShowFavorites =
     !search.query && (isFavoritesLoading || favorites.length > 0 || showAgentMarketplace);
 
-  const filteredConversations = useMemo(
-    () => rawConversations.filter(Boolean) as TConversation[],
-    [rawConversations],
-  );
+  const filteredConversations = useMemo(() => {
+    const query = search.query.trim().toLowerCase();
+    if (!query) {
+      return rawConversations.filter(Boolean) as TConversation[];
+    }
+
+    return rawConversations.filter(Boolean).filter((convo) => {
+      const title = (convo.title || localize('com_ui_untitled')).toLowerCase();
+      return title.includes(query);
+    }) as TConversation[];
+  }, [rawConversations, search.query, localize]);
 
   const groupedConversations = useMemo(
     () => groupConversationsByDate(filteredConversations),
@@ -244,22 +252,22 @@ const Conversations: FC<ConversationsProps> = ({
   );
 
   // Debounced function to clear cache and recompute heights
-  const clearFavoritesCache = useCallback(() => {
+  const clearRowCache = useCallback(() => {
     if (cache) {
-      cache.clear(0, 0);
+      cache.clearAll();
       if (containerRef.current && 'recomputeRowHeights' in containerRef.current) {
         containerRef.current.recomputeRowHeights(0);
       }
     }
   }, [cache, containerRef]);
 
-  // Clear cache when favorites change
+  // Clear cache when the variable top sections change
   useEffect(() => {
     const frameId = requestAnimationFrame(() => {
-      clearFavoritesCache();
+      clearRowCache();
     });
     return () => cancelAnimationFrame(frameId);
-  }, [favorites.length, isFavoritesLoading, clearFavoritesCache]);
+  }, [favorites.length, isFavoritesLoading, clearRowCache]);
 
   const rowRenderer = useCallback(
     ({ index, key, parent, style }) => {
@@ -280,7 +288,7 @@ const Conversations: FC<ConversationsProps> = ({
             <FavoritesList
               isSmallScreen={isSmallScreen}
               toggleNav={toggleNav}
-              onHeightChange={clearFavoritesCache}
+              onHeightChange={clearRowCache}
             />
           </MeasuredRow>
         );
@@ -330,7 +338,7 @@ const Conversations: FC<ConversationsProps> = ({
       flattenedItems,
       moveToTop,
       toggleNav,
-      clearFavoritesCache,
+      clearRowCache,
       isSmallScreen,
       isChatsExpanded,
       setIsChatsExpanded,
@@ -364,6 +372,10 @@ const Conversations: FC<ConversationsProps> = ({
         <div className="flex flex-1 items-center justify-center">
           <Spinner className="text-text-primary" />
           <span className="ml-2 text-text-primary">{localize('com_ui_loading')}</span>
+        </div>
+      ) : search.query.trim() && filteredConversations.length === 0 ? (
+        <div className="flex h-full flex-1 items-center justify-center px-4 text-center text-sm text-text-secondary">
+          {localize('com_ui_no_search_results')}
         </div>
       ) : (
         <div className="flex-1">

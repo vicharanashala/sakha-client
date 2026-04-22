@@ -20,6 +20,9 @@ services:
       - POSTGRES_DB=mydatabase
       - POSTGRES_USER=myuser
       - POSTGRES_PASSWORD=mypassword
+      - EMBEDDINGS_PROVIDER=google
+      - EMBEDDINGS_MODEL=text-embedding-004
+      - GOOGLE_API_KEY=${GOOGLE_KEY}
     ports:
       - "${RAG_PORT}:${RAG_PORT}"
     depends_on:

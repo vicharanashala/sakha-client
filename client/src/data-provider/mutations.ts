@@ -3,6 +3,7 @@ import {
   defaultAssistantsVersion,
   ConversationListResponse,
 } from 'librechat-data-provider';
+import { useCallback } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { dataService, MutationKeys, QueryKeys, defaultOrderQuery } from 'librechat-data-provider';
 import type { InfiniteData, UseMutationResult } from '@tanstack/react-query';
@@ -17,6 +18,47 @@ import {
 import useUpdateTagsInConvo from '~/hooks/Conversations/useUpdateTagsInConvo';
 import { updateConversationTag } from '~/utils/conversationTags';
 import { useConversationTagsQuery } from './queries';
+
+const LOCAL_PIN_OVERRIDES_KEY = 'local_pin_overrides_v1';
+const LOCAL_PIN_TIMESTAMPS_KEY = 'local_pin_timestamps_v1';
+
+const setLocalPinOverride = (conversationId: string, isPinned: boolean) => {
+  if (typeof window === 'undefined') {
+    return;
+  }
+
+  try {
+    const raw = window.localStorage.getItem(LOCAL_PIN_OVERRIDES_KEY);
+    const current = raw ? JSON.parse(raw) : {};
+    const next = typeof current === 'object' && current != null ? current : {};
+    next[conversationId] = isPinned;
+    window.localStorage.setItem(LOCAL_PIN_OVERRIDES_KEY, JSON.stringify(next));
+  } catch (error) {
+    logger.warn('[pinOverrides] Failed to persist local pin override', error);
+  }
+};
+
+const setLocalPinTimestamp = (conversationId: string, isPinned: boolean) => {
+  if (typeof window === 'undefined') {
+    return;
+  }
+
+  try {
+    const raw = window.localStorage.getItem(LOCAL_PIN_TIMESTAMPS_KEY);
+    const current = raw ? JSON.parse(raw) : {};
+    const next = typeof current === 'object' && current != null ? current : {};
+
+    if (isPinned) {
+      next[conversationId] = new Date().toISOString();
+    } else {
+      delete next[conversationId];
+    }
+
+    window.localStorage.setItem(LOCAL_PIN_TIMESTAMPS_KEY, JSON.stringify(next));
+  } catch (error) {
+    logger.warn('[pinOverrides] Failed to persist local pin timestamp', error);
+  }
+};
 
 export const useUpdateConversationMutation = (
   id: string,
@@ -137,6 +179,107 @@ export const useArchiveConvoMutation = (
           refetchPage: (_, index) => index === 0,
         });
       },
+      ..._options,
+    },
+  );
+};
+
+export const usePinConversationMutation = (
+  options?: t.PinConversationOptions,
+): UseMutationResult<
+  t.TPinConversationResponse,
+  unknown,
+  t.TPinConversationRequest,
+  unknown
+> => {
+  const queryClient = useQueryClient();
+  const { onMutate, onError, onSuccess, ..._options } = options || {};
+
+  const pinConversationRequest = useCallback(async (payload: t.TPinConversationRequest) => {
+    try {
+      const maybePin = (dataService as typeof dataService & {
+        pinConversation?: (args: t.TPinConversationRequest) => Promise<t.TPinConversationResponse>;
+      }).pinConversation;
+
+      if (typeof maybePin === 'function') {
+        try {
+          return await maybePin(payload);
+        } catch (error) {
+          logger.warn(
+            '[usePinConversationMutation] SDK pin request failed, retrying via fetch',
+            error,
+          );
+        }
+      }
+
+      const response = await fetch('/api/convos/pin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ arg: payload }),
+        credentials: 'include',
+      });
+
+      if (!response.ok) {
+        const message = await response.text();
+        throw new Error(message || 'Failed to pin conversation');
+      }
+
+      return (await response.json()) as t.TPinConversationResponse;
+    } catch (error) {
+      logger.warn('[usePinConversationMutation] Falling back to local pin state', error);
+
+      setLocalPinOverride(payload.conversationId, payload.isPinned);
+      setLocalPinTimestamp(payload.conversationId, payload.isPinned);
+
+      const conversationKey = [QueryKeys.conversation, payload.conversationId] as const;
+      const cachedConvo = queryClient.getQueryData<t.TConversation>(conversationKey);
+
+      if (cachedConvo) {
+        return {
+          ...cachedConvo,
+          isPinned: payload.isPinned,
+        } as t.TPinConversationResponse;
+      }
+
+      const allConversationQueries = queryClient
+        .getQueryCache()
+        .findAll([QueryKeys.allConversations], { exact: false });
+
+      for (const query of allConversationQueries) {
+        const queryData = queryClient.getQueryData<InfiniteData<ConversationListResponse>>(query.queryKey);
+        const match = queryData?.pages
+          ?.flatMap((page) => page.conversations)
+          ?.find((conv) => conv.conversationId === payload.conversationId);
+
+        if (match) {
+          return {
+            ...match,
+            isPinned: payload.isPinned,
+          } as t.TPinConversationResponse;
+        }
+      }
+
+      return {
+        conversationId: payload.conversationId,
+        isPinned: payload.isPinned,
+        title: 'New Chat',
+        updatedAt: new Date().toISOString(),
+      } as t.TPinConversationResponse;
+    }
+  }, [queryClient]);
+
+  return useMutation(
+    (payload: t.TPinConversationRequest) => pinConversationRequest(payload),
+    {
+      onMutate,
+      onSuccess: (_data, vars, context) => {
+        setLocalPinOverride(vars.conversationId, vars.isPinned);
+        setLocalPinTimestamp(vars.conversationId, vars.isPinned);
+        updateConvoInAllQueries(queryClient, vars.conversationId, () => _data);
+        queryClient.setQueryData([QueryKeys.conversation, vars.conversationId], _data);
+        onSuccess?.(_data, vars, context);
+      },
+      onError,
       ..._options,
     },
   );

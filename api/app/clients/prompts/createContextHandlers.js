@@ -10,7 +10,7 @@ In your response, remember to follow these guidelines:
 - Avoid mentioning that you obtained the information from the context.
 `;
 
-function createContextHandlers(req, userMessageContent) {
+function createContextHandlers(req, userMessageContent, options = {}) {
   if (!process.env.RAG_API_URL) {
     return;
   }
@@ -20,6 +20,10 @@ function createContextHandlers(req, userMessageContent) {
   const processedIds = new Set();
   const jwtToken = generateShortLivedToken(req.user.id);
   const useFullContext = isEnabled(process.env.RAG_USE_FULL_CONTEXT);
+  const finalQuery =
+    typeof options.searchQuery === 'string' && options.searchQuery.trim().length > 0
+      ? options.searchQuery
+      : userMessageContent;
 
   const query = async (file) => {
     if (useFullContext) {
@@ -34,7 +38,7 @@ function createContextHandlers(req, userMessageContent) {
       `${process.env.RAG_API_URL}/query`,
       {
         file_id: file.file_id,
-        query: userMessageContent,
+        query: finalQuery,
         k: 4,
       },
       {

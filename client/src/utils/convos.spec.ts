@@ -144,6 +144,28 @@ describe('Conversation Utilities', () => {
       expect(grouped[1][1].length).toBe(1);
     });
 
+    it('places pinned conversations in a top pinned section sorted by recency', () => {
+      const baseTime = new Date();
+      const oneHourAgo = new Date(baseTime.getTime() - 60 * 60 * 1000).toISOString();
+      const twoHoursAgo = new Date(baseTime.getTime() - 2 * 60 * 60 * 1000).toISOString();
+      const threeHoursAgo = new Date(baseTime.getTime() - 3 * 60 * 60 * 1000).toISOString();
+
+      const conversations = [
+        { conversationId: 'older-pinned', updatedAt: threeHoursAgo, isPinned: true },
+        { conversationId: 'recent-pinned', updatedAt: oneHourAgo, isPinned: true },
+        { conversationId: 'middle-unpinned', updatedAt: twoHoursAgo, isPinned: false },
+      ];
+
+      const grouped = groupConversationsByDate(conversations as TConversation[]);
+      expect(grouped[0][0]).toBe(dateKeys.pinned);
+      expect(grouped[0][1].map((c) => c.conversationId)).toEqual([
+        'recent-pinned',
+        'older-pinned',
+      ]);
+      expect(grouped[1][0]).toBe(dateKeys.today);
+      expect(grouped[1][1].map((c) => c.conversationId)).toEqual(['middle-unpinned']);
+    });
+
     it('correctly groups and sorts conversations for every month of the year', () => {
       const months = [
         'january',

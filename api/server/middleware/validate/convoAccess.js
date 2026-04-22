@@ -1,3 +1,4 @@
+const { logger } = require('@librechat/data-schemas');
 const { isEnabled } = require('@librechat/api');
 const { Constants, ViolationTypes, Time } = require('librechat-data-provider');
 const { searchConversation } = require('~/models/Conversation');
@@ -57,11 +58,18 @@ const validateConvoAccess = async (req, res, next) => {
       return next();
     }
 
-    if (conversation.user !== userId) {
+    const convoUserId = conversation.user != null ? String(conversation.user) : '';
+    const normalizedUserId = String(userId ?? '');
+
+    if (convoUserId !== '' && convoUserId !== normalizedUserId) {
       const errorMessage = {
         type,
         error: 'User not authorized for this conversation',
       };
+
+      logger.warn(
+        `[validateConvoAccess] Denied conversation access. conversationId=${conversationId}, convoUser=${convoUserId}, requester=${normalizedUserId}`,
+      );
 
       if (cache) {
         await logViolation(req, res, type, errorMessage, score);

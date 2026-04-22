@@ -3,7 +3,7 @@ import * as Ariakit from '@ariakit/react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { QueryKeys } from 'librechat-data-provider';
 import { useQueryClient } from '@tanstack/react-query';
-import { DropdownPopup, Spinner, useToastContext } from '@librechat/client';
+import { DropdownPopup, Spinner, PinIcon, useToastContext } from '@librechat/client';
 import { Ellipsis, Share2, CopyPlus, Archive, Pen, Trash } from 'lucide-react';
 import type { MouseEvent } from 'react';
 import type { TMessage } from 'librechat-data-provider';
@@ -12,6 +12,7 @@ import {
   useDeleteConversationMutation,
   useGetStartupConfig,
   useArchiveConvoMutation,
+  usePinConversationMutation,
 } from '~/data-provider';
 import { useLocalize, useNavigateToConvo, useNewConvo } from '~/hooks';
 import { NotificationSeverity } from '~/common';
@@ -28,6 +29,7 @@ function ConvoOptions({
   isPopoverActive,
   setIsPopoverActive,
   isActiveConvo,
+  isPinned,
   isShiftHeld = false,
 }: {
   conversationId: string | null;
@@ -37,6 +39,7 @@ function ConvoOptions({
   isPopoverActive: boolean;
   setIsPopoverActive: React.Dispatch<React.SetStateAction<boolean>>;
   isActiveConvo: boolean;
+  isPinned: boolean;
   isShiftHeld?: boolean;
 }) {
   const localize = useLocalize();
@@ -58,6 +61,7 @@ function ConvoOptions({
   const [announcement, setAnnouncement] = useState('');
 
   const archiveConvoMutation = useArchiveConvoMutation();
+  const pinConvoMutation = usePinConversationMutation();
 
   const deleteMutation = useDeleteConversationMutation({
     onSuccess: () => {
@@ -106,6 +110,7 @@ function ConvoOptions({
 
   const isDuplicateLoading = duplicateConversation.isLoading;
   const isArchiveLoading = archiveConvoMutation.isLoading;
+  const isPinLoading = pinConvoMutation.isLoading;
   const isDeleteLoading = deleteMutation.isLoading;
 
   const shareHandler = useCallback(() => {
@@ -177,6 +182,39 @@ function ConvoOptions({
     ],
   );
 
+  const handlePinClick = useCallback(
+    async (e?: MouseEvent) => {
+      e?.stopPropagation();
+      const convoId = conversationId ?? '';
+      if (!convoId) {
+        return;
+      }
+
+      const nextPinnedState = !isPinned;
+      pinConvoMutation.mutate(
+        { conversationId: convoId, isPinned: nextPinnedState },
+        {
+          onSuccess: () => {
+            setAnnouncement(localize(nextPinnedState ? 'com_ui_pinned' : 'com_ui_unpin'));
+            setTimeout(() => {
+              setAnnouncement('');
+            }, 10000);
+            setIsPopoverActive(false);
+            retainView();
+          },
+          onError: () => {
+            showToast({
+              message: localize('com_ui_error'),
+              severity: NotificationSeverity.ERROR,
+              showIcon: true,
+            });
+          },
+        },
+      );
+    },
+    [conversationId, isPinned, pinConvoMutation, retainView, setIsPopoverActive, showToast, localize],
+  );
+
   const handleDuplicateClick = useCallback(() => {
     duplicateConversation.mutate({
       conversationId: conversationId ?? '',
@@ -213,6 +251,16 @@ function ConvoOptions({
         ),
       },
       {
+        label: isPinned ? localize('com_ui_unpin') : localize('com_ui_pin'),
+        onClick: handlePinClick,
+        hideOnClick: false,
+        icon: isPinLoading ? (
+          <Spinner className="size-4" />
+        ) : (
+          <PinIcon unpin={isPinned} />
+        ),
+      },
+      {
         label: localize('com_ui_archive'),
         onClick: handleArchiveClick,
         hideOnClick: false,
@@ -241,9 +289,12 @@ function ConvoOptions({
       renameHandler,
       deleteHandler,
       isArchiveLoading,
+      isPinLoading,
       isDuplicateLoading,
+      isPinned,
       handleArchiveClick,
       handleDuplicateClick,
+      handlePinClick,
     ],
   );
 
@@ -300,6 +351,7 @@ function ConvoOptions({
         trigger={
           <Ariakit.MenuButton
             id={`conversation-menu-${conversationId}`}
+            data-convo-options-trigger="true"
             aria-label={localize('com_nav_convo_menu_options')}
             aria-readonly={undefined}
             className={cn(
@@ -308,9 +360,6 @@ function ConvoOptions({
                 ? 'opacity-100'
                 : 'opacity-0 focus:opacity-100 group-focus-within:opacity-100 group-hover:opacity-100 data-[open]:opacity-100',
             )}
-            onClick={(e: MouseEvent<HTMLButtonElement>) => {
-              e.stopPropagation();
-            }}
             onKeyDown={(e: React.KeyboardEvent<HTMLButtonElement>) => {
               if (e.key === 'Enter' || e.key === ' ') {
                 e.stopPropagation();

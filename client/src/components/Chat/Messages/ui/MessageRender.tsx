@@ -119,6 +119,7 @@ const MessageRender = memo(
           baseClasses.chat,
           conditionalClasses.focus,
           'message-render',
+          msg.isCreatedByUser ? 'justify-end flex-row-reverse' : 'justify-start',
         )}
       >
         {!hasParallelContent && (
@@ -133,7 +134,9 @@ const MessageRender = memo(
           className={cn(
             'relative flex flex-col',
             hasParallelContent ? 'w-full' : 'w-11/12',
-            msg.isCreatedByUser ? 'user-turn' : 'agent-turn',
+            msg.isCreatedByUser
+              ? 'user-turn self-end items-end text-right'
+              : 'agent-turn self-start items-start text-left',
           )}
         >
           {!hasParallelContent && (
