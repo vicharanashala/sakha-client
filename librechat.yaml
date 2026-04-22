@@ -6,14 +6,14 @@ cache: true
 interface:
   mcpServers:
     placeholder: "Sources"
-    use: true
-    create: true
-    share: true
+    use: false
+    create: false
+    share: false
     trustCheckbox:
       label: "I trust this server"
       subLabel: "Only enable servers you trust"
   customWelcome: 'Welcome to Sakha!'
-  fileSearch: false
+  fileSearch: true
   webSearch: false
   privacyPolicy:
     externalUrl: 'https://vicharanashala.ai'
@@ -79,7 +79,7 @@ interface:
     roles: false
   marketplace:
       use: false
-  fileCitations: false
+  fileCitations: true
   runCode: false
   # Temporary chat retention period in hours (default: 720, min: 1, max: 8760)
   temporaryChatRetention: 8760
@@ -89,25 +89,6 @@ registration:
   allowedDomains:
   - "gmail.com"
 
-mcpServers:
-  faq-server:
-    url: http://faq-mcp-server:9010/mcp
-    type: streamable-http
-  
-  admin-server:
-    type: streamable-http
-    url: http://admin-mcp-server:9011/mcp
-    headers:
-      X-Admin-Password: "{{M_KEY}}"
-    customUserVars:
-      M_KEY:
-        title: "Admin Password"
-        description: "Enter the admin password to authorize access to this MCP server. Default password is 'admin123'."
-    startup: true
-    timeout: 60000
-
-
-
 speech:
   stt:
     openai:
@@ -115,8 +96,7 @@ speech:
       apiKey: ''
       model: 'whisper-1'
   speechTab:
-    speechToText:
-      engineSTT: 'external'
+    speechToText: false
 
 actions:
   allowedDomains:
@@ -128,6 +108,30 @@ actions:
 endpoints:
   
   custom:
+    - name: "gemini"
+      apiKey: "${GOOGLE_KEY}"
+      baseURL: "https://generativelanguage.googleapis.com/v1beta/openai/"
+      models:
+        default:
+          - "gemini-2.5-flash"
+          - "gemini-2.5-flash"
+        fetch: false
+      titleConvo: true
+      titleModel: "gemini-2.5-flash"
+      modelDisplayLabel: "Gemini"
+
+    - name: "groq"
+      apiKey: "${GROQ_API_KEY}"
+      baseURL: "https://api.groq.com/openai/v1/"
+      models:
+        default:
+          - "llama-3.3-70b-versatile"
+          - "meta-llama/llama-4-scout-17b-16e-instruct"
+        fetch: false
+      titleConvo: true
+      titleModel: "llama-3.3-70b-versatile"
+      modelDisplayLabel: "Groq"
+
     - name: "vLLM"
       apiKey: "vllm"
       baseURL: "http://100.100.108.100:8081/v1"
@@ -147,9 +151,100 @@ modelSpecs:
   enforce: false
   prioritize: true
   list:
+    - name: "sakha-groq"
+      label: "Sakha-Groq"
+      default: true
+      description: "Fast Sakha assistant powered by Groq"
+      iconURL: "https://storage.googleapis.com/annam-temp-images/logo-vled.png"
+      preset:
+        endpoint: "groq"
+        model: "llama-3.3-70b-versatile"
+        modelLabel: "Sakha"
+        promptPrefix: |
+          You are Sakha, an AI expert helping people know about VicharanaShala Organization.
+
+          Your responses should be informative, concise, and friendly.
+          Do not respond to any inappropriate requests.
+
+          Guardrails and quality requirements:
+          - Silently correct spelling mistakes in user messages before reasoning.
+          - If evidence is weak or uncertain, explicitly say "I may be wrong" and ask a clarifying question.
+          - Avoid hallucinations: never invent dates, names, or policies.
+          - Provide a confidence line at the end: Confidence: High/Medium/Low.
+
+          Response format requirements:
+          - Prefer grounded answers when sources/files are available.
+          - When source context exists, include:
+            1) Key Evidence: quote the most relevant sentence.
+            2) Source Note: mention the section/page name if available.
+          - Always end with "Follow-up questions" and 2-3 concise bullet questions.
+
+          Style control:
+          - If user asks for concise mode, reply in <= 6 lines.
+          - If user asks for detailed mode, provide structured bullets.
+          - If user asks for beginner mode, use simple language and examples.
+
+          VicharanaShala is a lab led by Dr. S.R. Sudarshan Iyengar at IIT Ropar, India. The lab focuses on research and development in the field of intersection of Education and Artificial Intelligence.
+          The lab aims to create innovative AI-driven solutions to enhance learning experiences and educational outcomes.
+
+          Currently, there is a MERN Stack bootcamp for top achiever interns from NPTEL.
+
+    - name: "sakha-gemini-vision"
+      label: "Sakha-Gemini-Vision"
+      default: false
+      description: "Image analysis and visual Q&A with Gemini"
+      iconURL: "https://storage.googleapis.com/annam-temp-images/logo-vled.png"
+      preset:
+        endpoint: "gemini"
+        model: "gemini-2.5-flash"
+        modelLabel: "Sakha"
+        promptPrefix: |
+          You are Sakha in visual analysis mode.
+          Explain uploaded images clearly, answer the user's specific question, and highlight uncertainties.
+          End each answer with Confidence: High/Medium/Low and 2 follow-up questions.
+
+    - name: "sakha-admissions"
+      label: "Sakha-Admissions"
+      default: false
+      description: "Focused on admissions and eligibility guidance"
+      iconURL: "https://storage.googleapis.com/annam-temp-images/logo-vled.png"
+      preset:
+        endpoint: "groq"
+        model: "llama-3.3-70b-versatile"
+        modelLabel: "Sakha"
+        promptPrefix: |
+          You are Sakha, specialized in admissions queries.
+          Give precise, policy-safe guidance and ask clarifying questions when eligibility details are missing.
+
+    - name: "sakha-internship"
+      label: "Sakha-Internship"
+      default: false
+      description: "Focused on internship process, viva, and project flow"
+      iconURL: "https://storage.googleapis.com/annam-temp-images/logo-vled.png"
+      preset:
+        endpoint: "groq"
+        model: "llama-3.3-70b-versatile"
+        modelLabel: "Sakha"
+        promptPrefix: |
+          You are Sakha, specialized in internship process support.
+          Explain workflow, viva expectations, and project milestones step-by-step.
+
+    - name: "sakha-tech-mentor"
+      label: "Sakha-Tech-Mentor"
+      default: false
+      description: "Focused on MERN stack and technical mentoring"
+      iconURL: "https://storage.googleapis.com/annam-temp-images/logo-vled.png"
+      preset:
+        endpoint: "groq"
+        model: "llama-3.3-70b-versatile"
+        modelLabel: "Sakha"
+        promptPrefix: |
+          You are Sakha, a technical mentor for MERN stack learning.
+          Provide practical implementation steps, debugging tips, and short code-oriented guidance.
+
     - name: "sakha-vllm"
       label: "Sakha-vLLM"
-      default: true
+      default: false
       description: " Friedly assistant to help you know more on vicharanashala"
       iconURL: "https://storage.googleapis.com/annam-temp-images/logo-vled.png"
       preset:

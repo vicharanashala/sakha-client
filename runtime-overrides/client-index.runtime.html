@@ -1,0 +1,91 @@
+﻿<!DOCTYPE html>
+<html lang="en-US">
+  <head>
+    <meta charset="utf-8" />
+    <base href="/" />
+    <meta name="theme-color" content="#171717" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="description" content="LibreChat - An open source chat application with support for multiple AI models" />
+    <title>LibreChat</title>
+    <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32x32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="assets/favicon-16x16.png" />
+    <link rel="apple-touch-icon" href="assets/apple-touch-icon-180x180.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content" />
+    <style>
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        height: 100%;
+      }
+    </style>
+    <script>
+      const theme = localStorage.getItem('color-theme');
+      const loadingContainerStyle = document.createElement('style');
+      let backgroundColor;
+
+      if (theme === 'dark') {
+        backgroundColor = '#0d0d0d';
+      } else if (theme === 'light') {
+        backgroundColor = '#ffffff';
+      } else if (theme === 'system') {
+        const prefersDarkScheme = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        backgroundColor = prefersDarkScheme ? '#0d0d0d' : '#ffffff';
+      } else {
+        backgroundColor = '#ffffff';
+      }
+
+      loadingContainerStyle.innerHTML = `
+        #loading-container {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          height: 100vh;
+          background-color: ${backgroundColor};
+        }
+      `;
+      document.head.appendChild(loadingContainerStyle);
+    </script>
+    <script type="module" crossorigin src="./assets/validation.CV7tPVAW.js"></script>
+    <script type="module" crossorigin src="./assets/math-katex.Bw_N0rIA.js"></script>
+    <script type="module" crossorigin src="./assets/vendor.CkooxtaK.js"></script>
+    <script type="module" crossorigin src="./assets/i18n.cykADnU4.js"></script>
+    <script type="module" crossorigin src="./assets/locales.UiDmigh3.js"></script>
+    <script type="module" crossorigin src="./assets/routing.BqQB_Ypf.js"></script>
+    <script type="module" crossorigin src="./assets/radix-ui.SrUkQ7Tz.js"></script>
+    <script type="module" crossorigin src="./assets/react-interactions.DYSOEmHB.js"></script>
+    <script type="module" crossorigin src="./assets/tanstack-vendor.DdilqmvQ.js"></script>
+    <script type="module" crossorigin src="./assets/avatars.B-PntWQn.js"></script>
+    <script type="module" crossorigin src="./assets/advanced-inputs.CjcuQNcn.js"></script>
+    <script type="module" crossorigin src="./assets/virtualization.lp4si3di.js"></script>
+    <script type="module" crossorigin src="./assets/animations.DMcWzTsW.js"></script>
+    <script type="module" crossorigin src="./assets/headlessui.CIRJNjhd.js"></script>
+    <script type="module" crossorigin src="./assets/framer-motion.CemjfyKL.js"></script>
+    <script type="module" crossorigin src="./assets/http-client.H8eSnXp3.js"></script>
+    <script type="module" crossorigin src="./assets/utilities.CFpctXHy.js"></script>
+    <script type="module" crossorigin src="./assets/date-utils.ejIRoDC8.js"></script>
+    <script type="module" crossorigin src="./assets/codemirror-state.C8nmO8dc.js"></script>
+    <script type="module" crossorigin src="./assets/codemirror-view.hEXRk7Pd.js"></script>
+    <script type="module" crossorigin src="./assets/codemirror-language.CHFETd64.js"></script>
+    <script type="module" crossorigin src="./assets/codemirror-core.BvPPKGif.js"></script>
+    <script type="module" crossorigin src="./assets/sandpack.jtbAs3XR.js"></script>
+    <script type="module" crossorigin src="./assets/forms.JjAASnbB.js"></script>
+    <script type="module" crossorigin src="./assets/markdown_highlight.BKs3WdKs.js"></script>
+    <script type="module" crossorigin src="./assets/markdown-processing.Ck3YLhHw.js"></script>
+    <script type="module" crossorigin src="./assets/security-ui.D6clbeKO.js"></script>
+    <script type="module" crossorigin src="./assets/code-editor.H78iJNnq.js"></script>
+    <script type="module" crossorigin src="./assets/heic-converter.Cz_Prg7D.js"></script>
+    <script type="module" crossorigin src="./assets/index.DRnOVq2D.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/math-katex.shCdvSET.css">
+    <link rel="stylesheet" crossorigin href="./assets/index.rDcWQE1u.css">
+  <link rel="manifest" href="./manifest.webmanifest" crossorigin="use-credentials"><script id="vite-plugin-pwa:register-sw" src="./registerSW.js"></script></head>
+  <body>
+    <div id="root">
+      <div id="loading-container"></div>
+    </div>
+    <script src="/followup-clickable.runtime.js?v=7"></script>
+  </body>
+</html>
+

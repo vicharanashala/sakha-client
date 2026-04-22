@@ -41,7 +41,6 @@ const {
   bedrockInputSchema,
   removeNullishValues,
 } = require('librechat-data-provider');
-const { spendTokens, spendStructuredTokens } = require('~/models/spendTokens');
 const { encodeAndFormat } = require('~/server/services/Files/images/encode');
 const { createContextHandlers } = require('~/app/clients/prompts');
 const { getConvoFiles } = require('~/models/Conversation');
@@ -50,6 +49,17 @@ const { getRoleByName } = require('~/models/Role');
 const { loadAgent } = require('~/models/Agent');
 const { getMCPManager } = require('~/config');
 const db = require('~/models');
+
+let spendTokens = async () => {};
+let spendStructuredTokens = async () => {};
+
+try {
+  ({ spendTokens, spendStructuredTokens } = require('~/models/spendTokens'));
+} catch (error) {
+  logger.warn(
+    '[api/server/controllers/agents/client.js] spendTokens module unavailable in current image; token spend tracking disabled for agent responses.',
+  );
+}
 
 const omitTitleOptions = new Set([
   'stream',
@@ -86,6 +96,28 @@ function createTokenCounter(encoding) {
     const countTokens = (text) => Tokenizer.getTokenCount(text, encoding);
     return getTokenCountForMessage(message, countTokens);
   };
+}
+
+function shouldAttemptGeminiFallback(error) {
+  const statusCode = Number(error?.status ?? error?.response?.status ?? 0);
+  const message = String(error?.message ?? '').toLowerCase();
+
+  if (statusCode === 404 || statusCode === 408 || statusCode === 429) {
+    return true;
+  }
+
+  if (statusCode >= 500) {
+    return true;
+  }
+
+  return (
+    message.includes('timeout') ||
+    message.includes('connection error') ||
+    message.includes('model_not_found') ||
+    message.includes('does not exist') ||
+    message.includes('econn') ||
+    message.includes('enotfound')
+  );
 }
 
 function logToolError(graph, error, toolId) {
@@ -919,8 +951,9 @@ class AgentClient extends BaseClient {
    * @param {string | ChatCompletionMessageParam[]} params.payload
    * @param {Record<string, Record<string, string>>} [params.userMCPAuthMap]
    * @param {AbortController} [params.abortController]
+    * @param {boolean} [params.fallbackAttempted]
    */
-  async chatCompletion({ payload, userMCPAuthMap, abortController = null }) {
+    async chatCompletion({ payload, userMCPAuthMap, abortController = null, fallbackAttempted = false }) {
     /** @type {Partial<GraphRunnableConfig>} */
     let config;
     /** @type {ReturnType<createRun>} */
@@ -1074,6 +1107,52 @@ class AgentClient extends BaseClient {
         '[api/server/controllers/agents/client.js #sendCompletion] Operation aborted',
         err,
       );
+
+      const hasGeminiKey = Boolean(process.env.GOOGLE_KEY || process.env.GOOGLE_API_KEY);
+      const shouldFallback =
+        !fallbackAttempted &&
+        !abortController.signal.aborted &&
+        this.options?.agent?.endpoint === 'groq' &&
+        hasGeminiKey &&
+        shouldAttemptGeminiFallback(err);
+
+      if (shouldFallback) {
+        const originalAgent = this.options.agent;
+        const fallbackModel = 'gemini-2.5-flash';
+
+        this.options.agent = {
+          ...originalAgent,
+          endpoint: 'gemini',
+          model: fallbackModel,
+          model_parameters: {
+            ...(originalAgent.model_parameters ?? {}),
+            model: fallbackModel,
+          },
+        };
+
+        logger.warn(
+          '[api/server/controllers/agents/client.js #sendCompletion] Retrying with Gemini fallback after Groq failure',
+          {
+            originalModel:
+              originalAgent?.model ?? originalAgent?.model_parameters?.model ?? 'unknown',
+            fallbackModel,
+          },
+        );
+
+        try {
+          this.contentParts = [];
+          await this.chatCompletion({
+            payload,
+            userMCPAuthMap,
+            abortController,
+            fallbackAttempted: true,
+          });
+          return;
+        } finally {
+          this.options.agent = originalAgent;
+        }
+      }
+
       if (!abortController.signal.aborted) {
         logger.error(
           '[api/server/controllers/agents/client.js #sendCompletion] Unhandled error type',

@@ -1,3 +1,43 @@
+## Team Members
+
+- SUGANDHAM SUDHEER
+- CHERUKUMPALEM JAKIR HUSSIAN KHAN
+- GANDIVALASA NIKHILA
+- AMRUTHA KILLAMSETTY
+
+
+Project completion from our 4 team members.
+
+Team Contributions
+
+SUGANDHAM SUDHEER
+Implemented RAG chat features and knowledge-base integration.
+Implemented image analysis support.
+Configured model routing and failover behavior (Groq to Gemini fallback handling).
+Integrated and stabilized Docker-based deployment and service startup.
+Updated endpoint/profile configuration and overall chatbot behavior settings.
+Handled final integration, debugging, and end-to-end validation of implemented features.
+
+
+CHERUKUMPALEM JAKIR HUSSIAN KHAN
+Implemented prompt optimization improvements for better response quality.
+Implemented prompt spelling-correction flow to improve input quality before processing.
+
+
+AMRUTHA KILLAMSETTY
+Implemented clickable follow-up questions in chat responses.
+Added follow-up interaction handling in UI so users can quickly trigger next queries.
+
+
+GANDIVALASA NIKHILA
+Implemented runtime enhancement for clickable question rendering compatibility.
+Added stability improvements for follow-up question UI behavior after page refresh/reload.
+Overall Outcome
+
+Completed collaborative implementation of chatbot enhancements including RAG, image analysis, prompt improvements, clickable follow-up interactions, endpoint/config stabilization, and deployment validation.
+
+
+
 <p align="center">
   <a href="https://librechat.ai">
     <img src="client/public/assets/logo.svg" height="256">
