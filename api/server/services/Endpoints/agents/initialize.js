@@ -18,6 +18,7 @@ const {
   createToolEndCallback,
   getDefaultHandlers,
 } = require('~/server/controllers/agents/callbacks');
+const { buildRetrievalPrompt } = require('~/server/services/faqRetrievalService');
 const { getModelsConfig } = require('~/server/controllers/ModelController');
 const { loadAgentTools } = require('~/server/services/ToolService');
 const AgentClient = require('~/server/controllers/agents/client');
@@ -26,6 +27,36 @@ const { processAddedConvo } = require('./addedConvo');
 const { getAgent } = require('~/models/Agent');
 const { logViolation } = require('~/cache');
 const db = require('~/models');
+
+/**
+ * Normalize Ollama model aliases so saved untagged names like `llama3`
+ * can resolve to fetched IDs like `llama3:latest`.
+ * @param {Agent} agent
+ * @param {TModelsConfig} modelsConfig
+ */
+function normalizeOllamaModel(agent, modelsConfig) {
+  if (!agent?.provider || !agent?.model || !modelsConfig) {
+    return;
+  }
+
+  if (agent.provider !== 'ollama' || typeof agent.model !== 'string' || agent.model.includes(':')) {
+    return;
+  }
+
+  const availableModels = modelsConfig[agent.provider];
+  if (!Array.isArray(availableModels)) {
+    return;
+  }
+
+  if (availableModels.includes(agent.model)) {
+    return;
+  }
+
+  const latestTaggedModel = `${agent.model}:latest`;
+  if (availableModels.includes(latestTaggedModel)) {
+    agent.model = latestTaggedModel;
+  }
+}
 
 /**
  * Creates a tool loader function for the agent.
@@ -99,6 +130,7 @@ const initializeClient = async ({ req, res, signal, endpointOption }) => {
   }
 
   const modelsConfig = await getModelsConfig(req);
+  normalizeOllamaModel(primaryAgent, modelsConfig);
   const validationResult = await validateAgentModel({
     req,
     res,
@@ -109,6 +141,15 @@ const initializeClient = async ({ req, res, signal, endpointOption }) => {
 
   if (!validationResult.isValid) {
     throw new Error(validationResult.error?.message);
+  }
+
+  if (!isAgentsEndpoint(endpointOption.endpoint)) {
+    const retrievalPrompt = await buildRetrievalPrompt(req.body?.text);
+    if (retrievalPrompt) {
+      primaryAgent.instructions = [primaryAgent.instructions ?? '', retrievalPrompt]
+        .filter(Boolean)
+        .join('\n\n');
+    }
   }
 
   const agentConfigs = new Map();
@@ -158,6 +199,7 @@ const initializeClient = async ({ req, res, signal, endpointOption }) => {
       return null;
     }
 
+    normalizeOllamaModel(agent, modelsConfig);
     const validationResult = await validateAgentModel({
       req,
       res,

@@ -20,10 +20,19 @@ services:
       - MEILI_HOST=http://meilisearch:7700
       - RAG_PORT=${RAG_PORT:-8000}
       - RAG_API_URL=http://rag_api:${RAG_PORT:-8000}
+      - JWT_SECRET=your-secret-key-change-this-in-production-12345678
+      - JWT_REFRESH_SECRET=your-refresh-secret-key-12345678
+      - CONFIG_BYPASS_VALIDATION=true
     volumes:
       - type: bind
         source: ./.env
         target: /app/.env
+      - type: bind
+        source: ./librechat.yaml
+        target: /app/librechat.yaml
+      - type: bind
+        source: ./api-data-auth.json
+        target: /app/api/data/auth.json
       - ./images:/app/client/public/images
       - ./uploads:/app/uploads
       - ./logs:/app/logs
